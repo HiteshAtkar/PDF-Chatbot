@@ -10,11 +10,9 @@ from langchain.prompts import ChatPromptTemplate
 from huggingface_hub import hf_hub_download
 import os
 
-# -------- PAGE CONFIG --------
 st.set_page_config(page_title="PDF Chatbot", layout="wide")
 st.title("📄 PDF Chatbot with TinyLlama")
 
-# -------- SESSION STATE --------
 if "qa" not in st.session_state:
     st.session_state.qa = None
 if "vectorstore" not in st.session_state:
@@ -24,13 +22,11 @@ if "llm" not in st.session_state:
 if "current_pdf" not in st.session_state:
     st.session_state.current_pdf = None
 if "conversation" not in st.session_state:
-    st.session_state.conversation = []  # List of past messages
+    st.session_state.conversation = []  
 
-# -------- UPLOAD PDF --------
 uploaded_file = st.file_uploader("Upload a PDF", type=["pdf"])
 
 if uploaded_file:
-    # If new PDF, reset QA chain and conversation
     if st.session_state.current_pdf != uploaded_file.name:
         st.session_state.current_pdf = uploaded_file.name
         st.session_state.qa = None
@@ -38,20 +34,16 @@ if uploaded_file:
         st.session_state.conversation = []
 
         with st.spinner("Processing PDF..."):
-            # Save uploaded PDF
             pdf_path = f"uploaded_{uploaded_file.name}"
             with open(pdf_path, "wb") as f:
                 f.write(uploaded_file.getbuffer())
 
-            # Load PDF
             loader = PyPDFLoader(pdf_path)
             docs = loader.load()
 
-            # Split text
             splitter = RecursiveCharacterTextSplitter(chunk_size=600, chunk_overlap=100)
             chunks = splitter.split_documents(docs)
 
-            # Embeddings & FAISS
             embeddings = HuggingFaceEmbeddings(model_name="sentence-transformers/all-MiniLM-L6-v2")
             vectorstore_path = f"faiss_index_{uploaded_file.name}"
 
@@ -65,7 +57,6 @@ if uploaded_file:
 
             st.session_state.vectorstore = vectorstore
 
-            # Load Llama model once
             if st.session_state.llm is None:
                 st.info("Loading LLM model...")
                 model_path = hf_hub_download(
@@ -85,7 +76,6 @@ if uploaded_file:
             else:
                 llm = st.session_state.llm
 
-            # Prompt & QA chain
             prompt = ChatPromptTemplate.from_template("""
             You are a helpful assistant. Use the following context to answer questions user asked also answer question in one by one steps when needed :
 
@@ -100,7 +90,6 @@ if uploaded_file:
             st.session_state.qa = create_retrieval_chain(retriever, doc_chain)
             st.success("PDF processing complete!")
 
-# -------- CHAT INTERFACE --------
 if st.session_state.qa:
     with st.form(key="chat_form", clear_on_submit=True):
         query = st.text_input("Ask a question about the PDF:", key="user_input")
@@ -110,7 +99,6 @@ if st.session_state.qa:
             with st.spinner("Generating answer..."):
                 result = st.session_state.qa.invoke({"input": query})
 
-                # Extract answer safely
                 answer = None
                 if isinstance(result, dict):
                     for key in ["answer", "result", "output_text"]:
@@ -120,13 +108,11 @@ if st.session_state.qa:
                 if answer is None:
                     answer = str(result)
 
-                # Save conversation in session_state
                 st.session_state.conversation.append({"user": query, "bot": answer})
 
-# -------- DISPLAY CONVERSATION (latest on top) --------
 if st.session_state.conversation:
     st.subheader("Conversation")
-    for msg in reversed(st.session_state.conversation):  # Latest on top
+    for msg in reversed(st.session_state.conversation):  
         st.markdown(f"**You:** {msg['user']}")
         st.markdown(f"**Bot:** {msg['bot']}")
         st.markdown("---")
